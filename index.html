@@ -74,10 +74,6 @@ input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(-
 .ev-card p{margin:2px 0;color:var(--mute)}
 .today{background:var(--ink);color:var(--bg);font-size:12px;font-weight:800;padding:2px 10px;border-radius:99px;margin-left:6px}
 details{margin-top:10px}summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
-.admin{border:2.5px solid var(--tea);border-radius:20px;padding:18px;margin-top:20px;background:var(--card)}
-.admin label{display:block;font-weight:700;margin:12px 0 4px}
-.admin .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.del{min-height:40px;border:1.5px solid #c0392b;color:#c0392b;background:transparent;border-radius:10px;padding:0 14px;font:700 14px Figtree;cursor:pointer}
 footer{background:var(--ink);color:var(--bg);padding:32px 0;text-align:center;font-size:14px}
 footer a{margin:0 8px}
 .wa{position:fixed;right:16px;bottom:calc(16px + var(--sb));z-index:30;background:#25d366;color:#fff;font-weight:800;text-decoration:none;border-radius:99px;min-height:54px;padding:0 20px;display:flex;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.25)}
@@ -95,7 +91,6 @@ const MI=["data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBw
 const MIN=["Drinks Menu","Umami Food","Tropicana","Matcha Series"];
 // ===== GANTI INI: info dasar (ubah di sini saja) =====
 const C={
-  ownerHash:"8f6c647691192d972796d1721c3d1c82c4b4e728862673f42b8157725b739349", // hash password owner (default: ThaiVimi2026). GANTI sebelum serah terima
   wa:"6285774421150", // PASTIKAN ke owner ini nomor WA aktif
   waShow:"0857-7442-1150",
   gofood:"https://gofood.co.id/jakarta/restaurant/vimi-thai-tea-cikarang-0bab863f-7099-4fc6-827a-dfed56caca00?as=gmaps",
@@ -120,8 +115,7 @@ const M=[
 ];
 // ===== state & helpers =====
 let S;try{S=JSON.parse(document.getElementById('state').textContent)}catch(e){S={open:true,events:[]}}
-let cat="thai-tea",q="",admin=false,login=false,view="list",box=-1,cm=new Date(),msg="",token="",busy=false,persistent=true;
-try{token=sessionStorage.getItem("vimi_token")||""}catch(_){}
+let cat="thai-tea",q="",view="list",box=-1,cm=new Date(),msg="";
 cm.setDate(1);
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -136,58 +130,12 @@ const fdate=s=>parse(s).toLocaleDateString("id-ID",{weekday:"long",day:"numeric"
 const sorted=()=>[...S.events].sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
 const gcal=e=>`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent("Bazaar: Thai Vimi Tea ("+e.name+")")}&dates=${e.date.replace(/-/g,"")}T${e.start.replace(":","")}00/${e.date.replace(/-/g,"")}T${e.end.replace(":","")}00&location=${encodeURIComponent(e.place)}&ctz=Asia/Jakarta`;
 function toast(t){msg=t;const el=$("#toast");if(el){el.textContent=t;el.hidden=false}setTimeout(()=>{const x=$("#toast");if(x)x.hidden=true},2800)}
-async function api(url,opts={}){
-  const headers={...(opts.headers||{})};
-  if(token)headers.Authorization="Bearer "+token;
-  if(opts.body&&!headers["Content-Type"])headers["Content-Type"]="application/json";
-  const res=await fetch(url,{...opts,headers,cache:"no-store"});
-  const data=await res.json().catch(()=>({}));
-  if(res.status===401&&token){
-    token="";admin=false;
-    try{sessionStorage.removeItem("vimi_token")}catch(_){}
-    render();
-  }
-  if(!res.ok)throw new Error(data.error||"Gagal terhubung ke server");
-  return data;
-}
-async function loadState(){
-  try{
-    const res=await fetch("/api/state",{cache:"no-store"});
-    if(!res.ok)return;
-    const next=await res.json();
-    if(next&&Array.isArray(next.events)){
-      if(typeof next.persistent==="boolean")persistent=next.persistent;
-      const clean={open:Boolean(next.open),events:next.events};
-      const active=document.activeElement;
-      const typing=active&&/^(f-|pw$|q$)/.test(active.id||"");
-      if(!typing&&JSON.stringify(clean)!==JSON.stringify(S)){S=clean;render()}
-      else{S=clean}
-    }
-  }catch(_){}
-}
-async function doLogin(){
-  if(busy)return;
-  const pwEl=$("#pw");
-  const password=pwEl?pwEl.value:"";
-  if(!password){toast("Masukkan password dulu");return}
-  busy=true;
-  try{
-    const data=await api("/api/login",{method:"POST",body:JSON.stringify({password})});
-    token=data.token;admin=true;login=false;
-    try{sessionStorage.setItem("vimi_token",token)}catch(_){}
-    await loadState();
-    render();
-    $("#bazaar").scrollIntoView();
-    toast("Berhasil masuk");
-  }catch(err){toast(err.message||"Password salah. Coba lagi")}
-  finally{busy=false}
-}
 // ===== render =====
 function gallery(){return `<div class="gal">${MI.map((s,i)=>`<figure class="pic"><button data-box="${i}" aria-label="Perbesar ${MIN[i]}"><img src="${s}" alt="Menu ${MIN[i]}" loading="lazy"></button><figcaption>${MIN[i]}. Ketuk untuk memperbesar.</figcaption></figure>`).join("")}</div>`}
 function lightbox(){return `<div class="lb" role="dialog" aria-label="${MIN[box]}"><div class="lbbar"><b>${MIN[box]}</b><button class="btn tea" data-box="-1" style="min-height:40px">Tutup</button></div><div class="lbimg"><img src="${MI[box]}" alt="Menu ${MIN[box]}"></div></div>`}
 function evCard(e,past){
   const d=parse(e.date),isT=e.date===today();
-  return `<div class="card ev-card"><div class="date"><b>${d.getDate()}</b>${MON[d.getMonth()].slice(0,3)}</div><div><h3>${esc(e.name)}${isT?'<span class="today">Hari Ini!</span>':""}${e.demo?'<span class="today" style="background:var(--tea);color:#fff">Contoh</span>':""}</h3><p>📍 ${esc(e.place)}</p><p>🕒 ${esc(e.start)}–${esc(e.end)} WIB</p>${e.note?`<p>${esc(e.note)}</p>`:""}${past?"":`<a class="btn alt" style="min-height:40px;font-size:14px;margin-top:8px" href="${gcal(e)}" target="_blank" rel="noopener">Tambah ke Google Calendar</a>`}${admin?`<button class="del" style="margin:8px 0 0 8px" data-del="${esc(e.id)}">Hapus</button>`:""}</div></div>`}
+  return `<div class="card ev-card"><div class="date"><b>${d.getDate()}</b>${MON[d.getMonth()].slice(0,3)}</div><div><h3>${esc(e.name)}${isT?'<span class="today">Hari Ini!</span>':""}${e.demo?'<span class="today" style="background:var(--tea);color:#fff">Contoh</span>':""}</h3><p>📍 ${esc(e.place)}</p><p>🕒 ${esc(e.start)}–${esc(e.end)} WIB</p>${e.note?`<p>${esc(e.note)}</p>`:""}${past?"":`<a class="btn alt" style="min-height:40px;font-size:14px;margin-top:8px" href="${gcal(e)}" target="_blank" rel="noopener">Tambah ke Google Calendar</a>`}</div></div>`}
 function calendar(){
   const y=cm.getFullYear(),m=cm.getMonth(),first=(new Date(y,m,1).getDay()+6)%7,days=new Date(y,m+1,0).getDate();
   const evd=new Set(S.events.map(e=>e.date));let h="";
@@ -195,16 +143,6 @@ function calendar(){
   for(let i=0;i<first;i++)h+="<span></span>";
   for(let d=1;d<=days;d++){const k=`${y}-${pad(m+1)}-${pad(d)}`;h+=`<span class="${evd.has(k)?"ev":""} ${k===today()?"td":""}">${d}</span>`}
   return `<div class="calhead"><button data-m="-1" aria-label="Bulan sebelumnya">‹</button><b>${MON[m]} ${y}</b><button data-m="1" aria-label="Bulan berikutnya">›</button></div><div class="cal">${h}</div>`}
-function adminBox(){return `<div class="admin"><h3>Kelola Jadwal Bazaar</h3><p class="sub">Isi form, klik Simpan. Jadwal langsung tersimpan dan otomatis muncul di website untuk semua pengunjung.</p>${persistent?"":'<div class="note" style="margin:0 0 12px"><b>Database permanen belum terhubung.</b> Di Vercel, buka project → <b>Storage</b> → tambahkan <b>Upstash Redis</b> agar jadwal tetap tersimpan selamanya.</div>'}
-<label>Nama acara</label><input id="f-name" placeholder="Contoh: Bazaar Dorm Hall A">
-<label>Lokasi</label><input id="f-place" placeholder="Contoh: Lobi Dorm Putra">
-<label>Tanggal</label><input id="f-date" type="date">
-<div class="two"><div><label>Jam mulai</label><input id="f-start" type="time" value="10:00"></div><div><label>Jam selesai</label><input id="f-end" type="time" value="16:00"></div></div>
-<label>Catatan (boleh kosong)</label><input id="f-note" placeholder="Contoh: Ada promo beli 2 gratis topping">
-<div class="row" style="margin-top:16px"><button class="btn tea" id="add">Simpan Jadwal</button></div>
-<hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
-<label style="margin-top:0">Status hari ini</label><button class="btn ${S.open?"tea":"alt"}" id="tog">${S.open?"Sedang BUKA (klik untuk tutup)":"Sedang TUTUP (klik untuk buka)"}</button><div style="margin-top:16px"><button class="btn alt" id="out">Keluar</button></div></div>`}
-function loginBox(){return `<section style="background:var(--card)"><div class="wrap"><h2>Login pemilik</h2><p class="sub">Khusus tim Thai Vimi Tea untuk mengatur jadwal bazaar.</p><label for="pw" style="font-weight:700">Password</label><input id="pw" type="password" autocomplete="current-password" style="max-width:360px"><div class="row" style="margin-top:12px"><button class="btn tea" id="go">Masuk</button><button class="btn alt" id="cancel">Batal</button></div></div></section>`}
 function render(){
   const ev=sorted(),t=today(),up=ev.filter(e=>e.date>=t),past=ev.filter(e=>e.date<t).reverse(),nx=up[0];
   const items=M.filter(i=>q?i[1].toLowerCase().includes(q.toLowerCase()):i[0]===cat);
@@ -234,7 +172,7 @@ ${nx?`<div class="next"><small>Bazaar terdekat${nx.date===t?" · Hari ini!":""}<
 ${calendar()}${up.map(e=>evCard(e)).join("")}
 ${past.length?`<details><summary>Riwayat bazaar (${past.length})</summary>${past.map(e=>evCard(e,1)).join("")}</details>`:""}
 <div class="card" style="margin-top:16px"><h3>Mau undang Thai Vimi Tea ke acaramu?</h3><p class="sub">Panitia acara kampus atau dorm, hubungi kami.</p><a class="btn tea" href="${wa("Halo, kami panitia acara [nama acara], ingin mengundang Thai Vimi Tea untuk bazaar...")}" target="_blank" rel="noopener">Undang via WhatsApp</a></div>
-${admin?adminBox():""}</div></section>
+</div></section>
 
 <section id="lokasi" style="background:var(--card)"><div class="wrap"><h2>${esc(C.addrShort)}</h2><p class="sub">${esc(C.addrFull)}</p>
 <p>Naik ke lantai 2 kantin, cari stan Thai Vimi Tea di samping Office ICC.</p><p class="sub">${esc(C.hours)}</p>
@@ -245,7 +183,7 @@ ${admin?adminBox():""}</div></section>
 <div class="sosmed"><a class="btn alt" href="${C.ig}" target="_blank" rel="noopener">Instagram @vimi_tea</a><a class="btn alt" href="${C.tt}" target="_blank" rel="noopener">TikTok @thaivimitea</a><a class="btn tea" href="${C.review}" target="_blank" rel="noopener">Kasih review di Google</a></div>
 <div class="row" style="margin-top:14px"><button class="btn alt" id="share">Bagikan website ini</button></div></div></section>
 
-${login&&!admin?loginBox():""}<footer><div class="wrap"><p>Thai Vimi Tea · ${C.waShow}</p><p><a href="${C.ig}">Instagram</a><a href="${C.tt}">TikTok</a><a href="${C.gofood}">GoFood</a></p><p style="opacity:.7">${esc(C.credit)}</p>${admin?"":'<p><a href="#" id="login" style="opacity:.6;font-size:13px">Login pemilik</a></p>'}</div></footer>
+<footer><div class="wrap"><p>Thai Vimi Tea · ${C.waShow}</p><p><a href="${C.ig}">Instagram</a><a href="${C.tt}">TikTok</a><a href="${C.gofood}">GoFood</a></p><p style="opacity:.7">${esc(C.credit)}</p></div></footer>
 <a class="wa" href="${wa("Halo Thai Vimi Tea, aku mau pesan...")}" target="_blank" rel="noopener">Chat WA</a>${box>=0?lightbox():""}<div id="toast" hidden></div>`;
 }
 // ===== events =====
@@ -256,66 +194,13 @@ document.addEventListener("click",async e=>{
   if(t.dataset.box!==undefined){box=Number(t.dataset.box);render();return}
   if(t.dataset.m){cm.setMonth(cm.getMonth()+Number(t.dataset.m));render();return}
   if(t.id==="copy"){try{await navigator.clipboard.writeText(C.addrFull);toast("Alamat disalin")}catch(_){toast("Gagal menyalin")}return}
-  if(t.id==="share"){const d={title:"Thai Vimi Tea",text:"Menu dan jadwal bazaar Thai Vimi Tea",url:location.href};try{navigator.share?await navigator.share(d):(await navigator.clipboard.writeText(location.href),toast("Link disalin"))}catch(_){}return}
-  if(t.id==="login"){e.preventDefault();login=true;render();$("#pw")&&$("#pw").focus();return}
-  if(t.id==="cancel"){login=false;render();return}
-  if(t.id==="go"){await doLogin();return}
-  if(t.id==="out"){admin=false;token="";try{sessionStorage.removeItem("vimi_token")}catch(_){}render();toast("Sudah keluar");return}
-  if(!admin)return;
-  if(t.id==="tog"){
-    if(busy)return;
-    busy=true;toast("Menyimpan status…");
-    try{
-      const data=await api("/api/status",{method:"POST",body:JSON.stringify({open:!S.open})});
-      S=data.state;render();toast(S.open?"Status diubah: Buka hari ini":"Status diubah: Tutup hari ini");
-    }catch(err){toast(err.message||"Gagal mengubah status")}
-    finally{busy=false}
-    return;
-  }
-  if(t.dataset.del){
-    if(busy||!confirm("Hapus jadwal ini?"))return;
-    busy=true;toast("Menghapus jadwal…");
-    try{
-      const data=await api("/api/events/"+encodeURIComponent(t.dataset.del),{method:"DELETE"});
-      S=data.state;render();toast("Jadwal dihapus");
-    }catch(err){toast(err.message||"Gagal menghapus jadwal")}
-    finally{busy=false}
-    return;
-  }
-  if(t.id==="add"){
-    if(busy)return;
-    const v=i=>document.getElementById(i).value.trim();
-    const ev={name:v("f-name"),place:v("f-place"),date:v("f-date"),start:v("f-start"),end:v("f-end"),note:v("f-note")};
-    if(!ev.name||!ev.place||!ev.date){toast("Isi nama acara, lokasi, dan tanggal dulu");return}
-    if(ev.end<=ev.start){toast("Jam selesai harus setelah jam mulai");return}
-    busy=true;toast("Menyimpan jadwal…");
-    try{
-      const data=await api("/api/events",{method:"POST",body:JSON.stringify(ev)});
-      S=data.state;render();toast("Jadwal berhasil disimpan & tampil di website!");
-    }catch(err){toast(err.message||"Gagal menyimpan jadwal")}
-    finally{busy=false}
-  }
+  if(t.id==="share"){const d={title:"Thai Vimi Tea",text:"Menu dan jadwal bazaar Thai Vimi Tea",url:location.href};try{navigator.share?await navigator.share(d):(await navigator.clipboard.writeText(location.href),toast("Link disalin"))}catch(_){}}
 });
-document.addEventListener("keydown",async e=>{
-  if(e.key==="Escape"&&box>=0){box=-1;render();return}
-  if(e.key==="Enter"&&e.target&&e.target.id==="pw"){e.preventDefault();await doLogin()}
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"&&box>=0){box=-1;render()}
 });
 document.addEventListener("input",e=>{if(e.target.id==="q"){q=e.target.value;const p=e.target.selectionStart;render();const n=$("#q");n.focus();n.setSelectionRange(p,p)}});
 render();
-(async()=>{
-  await loadState();
-  if(token){
-    try{
-      const res=await fetch("/api/session",{headers:{Authorization:"Bearer "+token},cache:"no-store"});
-      const data=await res.json();
-      admin=Boolean(data&&data.authenticated);
-      if(!admin){token="";try{sessionStorage.removeItem("vimi_token")}catch(_){}}
-      render();
-    }catch(_){admin=false}
-  }
-})();
-setInterval(()=>{if(!document.hidden)loadState()},15000);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)loadState()});
 </script>
 </body>
 </html>
