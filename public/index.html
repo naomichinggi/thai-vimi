@@ -120,7 +120,7 @@ const M=[
 ];
 // ===== state & helpers =====
 let S;try{S=JSON.parse(document.getElementById('state').textContent)}catch(e){S={open:true,events:[]}}
-let cat="thai-tea",q="",admin=false,login=false,view="list",box=-1,cm=new Date(),msg="",token="",busy=false;
+let cat="thai-tea",q="",admin=false,login=false,view="list",box=-1,cm=new Date(),msg="",token="",busy=false,persistent=true;
 try{token=sessionStorage.getItem("vimi_token")||""}catch(_){}
 cm.setDate(1);
 const $=s=>document.querySelector(s);
@@ -156,10 +156,12 @@ async function loadState(){
     if(!res.ok)return;
     const next=await res.json();
     if(next&&Array.isArray(next.events)){
+      if(typeof next.persistent==="boolean")persistent=next.persistent;
+      const clean={open:Boolean(next.open),events:next.events};
       const active=document.activeElement;
       const typing=active&&/^(f-|pw$|q$)/.test(active.id||"");
-      if(!typing&&JSON.stringify(next)!==JSON.stringify(S)){S=next;render()}
-      else{S=next}
+      if(!typing&&JSON.stringify(clean)!==JSON.stringify(S)){S=clean;render()}
+      else{S=clean}
     }
   }catch(_){}
 }
@@ -193,7 +195,7 @@ function calendar(){
   for(let i=0;i<first;i++)h+="<span></span>";
   for(let d=1;d<=days;d++){const k=`${y}-${pad(m+1)}-${pad(d)}`;h+=`<span class="${evd.has(k)?"ev":""} ${k===today()?"td":""}">${d}</span>`}
   return `<div class="calhead"><button data-m="-1" aria-label="Bulan sebelumnya">‹</button><b>${MON[m]} ${y}</b><button data-m="1" aria-label="Bulan berikutnya">›</button></div><div class="cal">${h}</div>`}
-function adminBox(){return `<div class="admin"><h3>Kelola Jadwal Bazaar</h3><p class="sub">Isi form, klik Simpan. Jadwal langsung tersimpan dan otomatis muncul di website untuk semua pengunjung.</p>
+function adminBox(){return `<div class="admin"><h3>Kelola Jadwal Bazaar</h3><p class="sub">Isi form, klik Simpan. Jadwal langsung tersimpan dan otomatis muncul di website untuk semua pengunjung.</p>${persistent?"":'<div class="note" style="margin:0 0 12px"><b>Database permanen belum terhubung.</b> Di Vercel, buka project → <b>Storage</b> → tambahkan <b>Upstash Redis</b> agar jadwal tetap tersimpan selamanya.</div>'}
 <label>Nama acara</label><input id="f-name" placeholder="Contoh: Bazaar Dorm Hall A">
 <label>Lokasi</label><input id="f-place" placeholder="Contoh: Lobi Dorm Putra">
 <label>Tanggal</label><input id="f-date" type="date">

@@ -3,10 +3,10 @@
   "version": "1.0.0",
   "description": "Website menu dan jadwal bazaar Thai Vimi Tea dengan login pemilik dan sinkronisasi jadwal otomatis.",
   "type": "module",
-  "main": "server.js",
   "scripts": {
-    "start": "node server.js",
-    "dev": "node --watch server.js"
+    "start": "node scripts/dev-server.js",
+    "dev": "node --watch scripts/dev-server.js",
+    "test": "node --test"
   },
   "engines": {
     "node": ">=18.0.0"

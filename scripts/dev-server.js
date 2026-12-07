@@ -2,11 +2,13 @@ import http from "node:http";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { cloneDefaultState, handleApiRequest, sanitizeState } from "./lib/api.js";
+import { cloneDefaultState, handleApiRequest, sanitizeState } from "../lib/api.js";
+import { sendWebResponse, toWebRequest } from "../lib/http-adapter.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const PUBLIC_DIR = path.join(__dirname, "public");
-const DATA_DIR = path.join(__dirname, "data");
+const ROOT_DIR = path.resolve(__dirname, "..");
+const PUBLIC_DIR = path.join(ROOT_DIR, "public");
+const DATA_DIR = path.join(ROOT_DIR, "data");
 const DEFAULT_STATE_FILE = path.join(DATA_DIR, "state.json");
 
 const MIME_TYPES = {
@@ -56,32 +58,6 @@ function createFileStorage(stateFile = DEFAULT_STATE_FILE) {
   };
 }
 
-async function readNodeRequest(req) {
-  const chunks = [];
-  for await (const chunk of req) chunks.push(chunk);
-  const body = chunks.length ? Buffer.concat(chunks) : undefined;
-  const host = req.headers.host || "localhost";
-  const url = `http://${host}${req.url || "/"}`;
-  const init = {
-    method: req.method,
-    headers: req.headers
-  };
-  if (body && req.method !== "GET" && req.method !== "HEAD") {
-    init.body = body;
-  }
-  return new Request(url, init);
-}
-
-async function sendWebResponse(res, webRes) {
-  const headers = {};
-  webRes.headers.forEach((value, key) => {
-    headers[key] = value;
-  });
-  res.writeHead(webRes.status, headers);
-  const buf = Buffer.from(await webRes.arrayBuffer());
-  res.end(buf);
-}
-
 async function serveStatic(reqPath, res) {
   const normalized = reqPath === "/" ? "/index.html" : reqPath;
   const resolved = path.resolve(PUBLIC_DIR, `.${normalized}`);
@@ -113,7 +89,7 @@ export function createServer(options = {}) {
     try {
       const reqUrl = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
       if (reqUrl.pathname.startsWith("/api/")) {
-        const webReq = await readNodeRequest(req);
+        const webReq = await toWebRequest(req);
         const webRes = await handleApiRequest(webReq, storage, {
           ownerHash: options.ownerHash || process.env.OWNER_HASH,
           authSecret: options.authSecret || process.env.AUTH_SECRET
